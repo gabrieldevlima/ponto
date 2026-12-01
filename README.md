@@ -115,8 +115,8 @@ chmod 755 public/attachments/leaves/
 
 ### 5. Acesse o Sistema
 - **Admin**: `http://localhost/ponto/public/admin/login.php`
-  - Usuário: `admin`
-  - Senha: `admin123` (ALTERE!)
+  - Antes do primeiro acesso, crie o administrador: `php bin/setup_admin.php`
+  - Entre com o CPF e a senha que você definiu
   
 - **Colaborador**: `http://localhost/ponto/public/index.php`
   - Registre ponto com foto + PIN

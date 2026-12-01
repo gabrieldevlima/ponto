@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS schools (
 CREATE TABLE IF NOT EXISTS admins (
   id INT AUTO_INCREMENT PRIMARY KEY,
   username VARCHAR(100) UNIQUE NOT NULL,
+  name VARCHAR(120) NULL,
   cpf VARCHAR(11) UNIQUE NULL,
   password_hash VARCHAR(255) NOT NULL,
   role ENUM('network_admin','school_admin') NOT NULL DEFAULT 'network_admin',
@@ -776,10 +777,9 @@ INSERT IGNORE INTO app_settings (k, v) VALUES
 ('overtime_multiplier', '1.5'),
 ('overtime_max_daily_hours', '4');
 
--- Admin padrão (senha: admin123 - ALTERAR!)
--- Hash gerado e testado localmente: password_hash('admin123', PASSWORD_BCRYPT)
-INSERT IGNORE INTO admins (username, cpf, password_hash, role) VALUES
-('admin', '00000000191', '$2y$10$Yf3IrInDQp7patjgPNmWCuNHp7CjXNGTVYS2Y6TuMcngP3/vLQiiq', 'network_admin');
+-- Nenhum administrador é criado por este arquivo. Depois de importar, rode
+--   php bin/setup_admin.php
+-- e defina o CPF e a senha do primeiro administrador.
 
 -- =====================================================================
 -- PARTE 8: VIEWS AUXILIARES
