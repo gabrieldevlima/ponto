@@ -82,8 +82,8 @@ if (!function_exists('report_monthly_totals')) {
     /**
      * Totais do RELATÓRIO MENSAL (espelha reports.php).
      *
-     * Regra de `expected`: schedule map para TODOS os dias do período
-     * (sem is_working_day/feriados); licença paga zera expected.
+     * Regra de `expected`: schedule map para os dias do período, exceto
+     * feriados (calendar_exceptions); licença paga zera expected.
      * Overtime: query inline em overtime_requests (request_date + approved_minutes),
      * DIFERENTE do financeiro (que usa calculate_approved_overtime).
      *
@@ -96,6 +96,9 @@ if (!function_exists('report_monthly_totals')) {
         $mode = $teacher['schedule_mode'] ?? 'classes';
         $scheduleMap = _report_load_schedule_map($pdo, $teacherId, $mode);
 
+        // Feriados e recessos da rede: sem jornada prevista, logo sem falta
+        $holidays = get_holidays_in_period($pdo, $periodStart->format('Y-m-d'), $periodEnd->format('Y-m-d'), null);
+
         // Timeline diária
         $totalExpectedMin = 0;
         $daily = [];
@@ -105,7 +108,7 @@ if (!function_exists('report_monthly_totals')) {
             $w = (int)$dt->format('w');
             $exp = 0;
             $startTimeForDay = null;
-            if (isset($scheduleMap[$w])) {
+            if (isset($scheduleMap[$w]) && !isset($holidays[$dateStr])) {
                 if ($mode === 'classes') {
                     $exp = ($scheduleMap[$w]['cc'] ?? 0) * ($scheduleMap[$w]['cm'] ?? 0);
                 } elseif ($mode === 'time') {

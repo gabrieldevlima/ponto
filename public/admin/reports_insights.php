@@ -125,14 +125,7 @@ if (!empty($teacherIds)) {
 // ============================================================================
 // HOLIDAYS no período (set para lookup O(1))
 // ============================================================================
-$holidaySet = [];
-try {
-    $stH = $pdo->prepare("SELECT date FROM holidays WHERE date BETWEEN ? AND ?");
-    $stH->execute([$dateFrom, $dateTo]);
-    while ($r = $stH->fetch(PDO::FETCH_ASSOC)) {
-        $holidaySet[$r['date']] = true;
-    }
-} catch (Throwable $_) { /* tabela pode não existir em instâncias antigas */ }
+$holidaySet = get_holidays_in_period($pdo, $dateFrom, $dateTo, null);
 
 // ============================================================================
 // LEAVES aprovadas no período (por colaborador, set de dias)
@@ -229,7 +222,7 @@ foreach ($teacherById as $tid => &$T) {
 
         // Total previsto / trabalhado: ignora futuro e licenças pagas
         if ($afterHire && !$isFuture && !$isLeave) {
-            $T['expected_min'] += $expMin;
+            $T['expected_min'] += $isHoliday ? 0 : $expMin;
             $T['worked_min']   += $workedDay;
         }
 
