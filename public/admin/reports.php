@@ -71,6 +71,9 @@ if ($selectedTeacher) {
     }
 }
 
+// Feriados e recessos da rede: sem jornada prevista, logo sem falta
+$holidays = get_holidays_in_period($pdo, $periodStart->format('Y-m-d'), $periodEnd->format('Y-m-d'), null);
+
 $totalExpectedMin = 0;
 $daily = [];
 $dt = clone $periodStart;
@@ -78,7 +81,7 @@ while ($dt <= $periodEnd) {
     $dateStr = $dt->format('Y-m-d');
     $w = (int)$dt->format('w');
     $exp = 0;
-    if ($selectedTeacher && isset($scheduleMap[$w])) {
+    if ($selectedTeacher && isset($scheduleMap[$w]) && !isset($holidays[$dateStr])) {
         if ($mode === 'classes') {
             $exp = ($scheduleMap[$w]['cc'] ?? 0) * ($scheduleMap[$w]['cm'] ?? 0);
         } elseif ($mode === 'time') {
