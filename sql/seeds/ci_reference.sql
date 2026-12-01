@@ -35,5 +35,7 @@ INSERT IGNORE INTO leave_types (id, name, code, paid, affects_bank, active) VALU
   (3, 'Férias', 'FERIAS', 1, 0, 1),
   (4, 'Licença', 'LICENCA', 1, 0, 1);
 
+-- Os testes precisam de um administrador na tabela, mas nenhum entra com senha:
+-- '!' não é um hash, então password_verify() sempre recusa.
 INSERT IGNORE INTO admins (username, cpf, password_hash, role) VALUES
-('admin', '00000000000', '$2y$10$Yf3IrInDQp7patjgPNmWCuNHp7CjXNGTVYS2Y6TuMcngP3/vLQiiq', 'network_admin');
+('admin', '00000000000', '!', 'network_admin');

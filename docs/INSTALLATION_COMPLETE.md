@@ -129,11 +129,11 @@ INSERT INTO employer_config (company_name, cnpj, system_name, system_version, re
 VALUES ('Sua Empresa Ltda', '00.000.000/0001-00', 'DEEDO Ponto', '1.0.0', 'REP-P');
 ```
 
-### 2. Admin Padrão
-```sql
--- Senha: admin123 (ALTERAR após primeiro login!)
-INSERT INTO admins (username, password_hash, role)
-VALUES ('admin', '$2y$10$...', 'network_admin');
+### 2. Primeiro administrador
+Não há senha padrão. Crie o administrador pela linha de comando:
+
+```bash
+php bin/setup_admin.php
 ```
 
 ### 3. Tipo de Colaborador Padrão

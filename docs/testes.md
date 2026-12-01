@@ -33,7 +33,7 @@ Dados de teste sugeridos
 
 2) Login Admin
 - [ ] Acessar /public/admin/login.php.
-- [ ] Logar com admin/admin123 (do script) e trocar a senha depois do primeiro acesso (boa prática).
+- [ ] Logar com o administrador criado por `php bin/setup_admin.php`.
 - [ ] Verificar se $_SESSION['admin'], $_SESSION['admin_id'] e $_SESSION['admin_username'] são populadas (helpers admin_login).
 
 3) Tipos de Colaboradores (Admin > Tipos)

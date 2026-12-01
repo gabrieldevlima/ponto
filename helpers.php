@@ -1386,7 +1386,9 @@ function admin_logout(): void {
 }
 
 /**
- * Cria admin padrão (apenas ambiente de dev). Em produção, remova após criar seu admin.
+ * Cria o primeiro administrador de uma instalação nova (apenas fora de produção),
+ * com CPF de teste 00000000191 e a senha de ADMIN_INITIAL_PASSWORD. Sem a
+ * variável, nada é criado: use `php bin/setup_admin.php`.
  */
 function ensure_default_admin(): void {
     try {
@@ -1394,6 +1396,7 @@ function ensure_default_admin(): void {
         $pdo->exec("CREATE TABLE IF NOT EXISTS admins (
           id INT AUTO_INCREMENT PRIMARY KEY,
           username VARCHAR(100) UNIQUE NOT NULL,
+          name VARCHAR(120) NULL,
           cpf VARCHAR(11) UNIQUE NULL,
           password_hash VARCHAR(255) NOT NULL,
           role ENUM('network_admin','school_admin') NOT NULL DEFAULT 'network_admin',
@@ -1403,22 +1406,23 @@ function ensure_default_admin(): void {
 
         $count = (int)$pdo->query("SELECT COUNT(*) FROM admins")->fetchColumn();
         if ($count === 0) {
-            // NC-43: aqui se criava o usuário `admin` com a senha `admin123`.
-            // A função só roda fora de produção (config.php:APP_ENV), mas
-            // APP_ENV é uma constante num arquivo versionado — bastava alguém
-            // copiar o arquivo para o admin padrão nascer com senha conhecida.
-            //
-            // Agora a senha é ALEATÓRIA e impressa uma única vez. Quem instala
-            // precisa anotá-la ou usar `php bin/setup_admin.php`. Uma senha que
-            // ninguém conhece é preferível a uma que todo mundo conhece.
-            $senhaInicial = bin2hex(random_bytes(9)); // 18 hex
+            // A senha vem de quem instala. Nada de valor fixo no codigo, e nada
+            // gerado aqui: esta funcao roda em requisicao web, e o que ela
+            // imprimisse iria para a tela ou para o log do servidor.
+            $senhaInicial = (string)getenv('ADMIN_INITIAL_PASSWORD');
+            if ($senhaInicial === '') {
+                error_log('[setup] Nenhum administrador cadastrado. Rode `php bin/setup_admin.php` '
+                    . 'ou defina a variavel de ambiente ADMIN_INITIAL_PASSWORD.');
+                return;
+            }
+            [$ok, , $motivo] = admin_validate_password($senhaInicial, '00000000191', 'admin');
+            if (!$ok) {
+                error_log('[setup] Administrador inicial nao criado: ADMIN_INITIAL_PASSWORD recusada. ' . $motivo);
+                return;
+            }
             $hash = password_hash($senhaInicial, PASSWORD_DEFAULT);
             $stmt = $pdo->prepare("INSERT INTO admins (username, cpf, password_hash, role) VALUES ('admin', '00000000191', ?, 'network_admin')");
             $stmt->execute([$hash]);
-            $aviso = "[setup] Admin inicial criado — usuario 'admin', senha: {$senhaInicial}"
-                   . " (exibida apenas nesta vez; troque no primeiro acesso)";
-            error_log($aviso);
-            if (php_sapi_name() === 'cli') echo $aviso . PHP_EOL;
         }
     } catch (Throwable $e) {
         // Ignora em ambientes onde não pode criar tabela automaticamente
@@ -5498,8 +5502,8 @@ function pin_generate(int $length = 6): string {
  * Força da senha de ADMINISTRADOR — NC-43 (Fase 9 da auditoria).
  *
  * Não havia validação nenhuma: `admins.php` e `bin/setup_admin.php` gravavam o
- * que fosse digitado, e `ensure_default_admin()` chegava a criar o usuário
- * `admin` com a senha `admin123`. O contraste com o PIN do colaborador — que
+ * que fosse digitado, e a instalação criava o administrador com uma senha
+ * fixa. O contraste com o PIN do colaborador — que
  * tem `pin_validate_strength()`, bloqueando sequências, repetições e janelas do
  * CPF — era desproporcional: quem tem menos poder no sistema estava mais
  * protegido do que quem administra o ponto de todos.

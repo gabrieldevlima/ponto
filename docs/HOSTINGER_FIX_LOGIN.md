@@ -33,8 +33,7 @@ https://seudominio.com/ponto/fix_login.php
 ✅ Novo admin criado com hash gerado no servidor!
 
 🔑 Credenciais:
-Usuário: admin
-Senha: admin123
+Entre com o CPF e a senha definidos na criação do administrador.
 
 ✅ TESTE: Senha validada com sucesso!
 ✅ Login DEVE funcionar agora!
@@ -50,8 +49,7 @@ https://seudominio.com/ponto/public/admin/login.php
 ```
 
 **Digite:**
-- Usuário: `admin`
-- Senha: `admin123`
+- o CPF e a senha definidos com `php bin/setup_admin.php`
 
 **✅ DEVE FUNCIONAR!**
 

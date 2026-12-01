@@ -285,11 +285,13 @@ Acesse: `https://seusite.com/ponto/public/admin/login.php`
 
 ### 9.2. Login Inicial
 
-**Credenciais padrão:**
-- Usuário: `admin`
-- Senha: `admin123`
+Não existe senha padrão. Crie o primeiro administrador pelo SSH, na pasta do sistema:
 
-**⚠️ ALTERE A SENHA IMEDIATAMENTE!**
+```bash
+php bin/setup_admin.php
+```
+
+Entre com o CPF e a senha que você definiu.
 
 ### 9.3. Teste Registro de Ponto
 

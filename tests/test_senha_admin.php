@@ -84,7 +84,7 @@ check('checagem só de comprimento removida do setup',
 
 $h = file_get_contents(__DIR__ . '/../helpers.php');
 check('senha padrão admin123 removida', !str_contains($h, "password_hash('admin123'"));
-check('admin inicial recebe senha aleatória', str_contains($h, 'random_bytes(9)'));
+check('admin inicial só nasce com senha fornecida', str_contains($h, 'ADMIN_INITIAL_PASSWORD'));
 
 echo "[6] Infraestrutura de teste e CI\n";
 $raiz = dirname(__DIR__);
