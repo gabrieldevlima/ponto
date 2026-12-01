@@ -176,6 +176,13 @@ $stAbsentList = $pdo->prepare("
 $stAbsentList->execute(array_merge($paramsTeacher, [$weekday, $weekday, $today, $today]));
 $absentList = $stAbsentList->fetchAll(PDO::FETCH_ASSOC);
 
+// Em feriado ninguém conta como ausente
+$isHolidayToday = (bool)get_holidays_in_period($pdo, $today, $today, null);
+if ($isHolidayToday) {
+    $absentToday = 0;
+    $absentList = [];
+}
+
 // Afastados ativos hoje
 $stAf = $pdo->prepare("
   SELECT COUNT(DISTINCT l.teacher_id)
@@ -338,7 +345,7 @@ if (is_network_admin($admin)) {
         $stExp->execute([$schoolId, $weekday, $weekday]);
         $expected = (int)$stExp->fetchColumn();
         
-        $absent = max(0, $expected - $present);
+        $absent = $isHolidayToday ? 0 : max(0, $expected - $present);
         
         $schoolComparison[] = [
             'name' => $school['name'],
