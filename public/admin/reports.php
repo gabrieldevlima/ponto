@@ -14,7 +14,7 @@ $schoolFilter = isset($_GET['school']) ? (int)$_GET['school'] : 0;
 list($scopeSql, $scopeParams) = admin_scope_where('t');
 
 // Carrega colaboradores (aplica escopo e filtro escola p/ admin rede)
-$teachersSql = "SELECT t.id, t.name FROM teachers t WHERE t.active=1 AND $scopeSql";
+$teachersSql = "SELECT t.id, t.name, t.created_at FROM teachers t WHERE t.active=1 AND $scopeSql";
 $paramsTeachers = $scopeParams;
 if ($schoolFilter > 0 && is_network_admin($admin)) {
   $teachersSql .= " AND EXISTS (SELECT 1 FROM teacher_schools ts WHERE ts.teacher_id=t.id AND ts.school_id=?)";
@@ -33,7 +33,7 @@ if (!$month || !preg_match('/^\d{4}-\d{2}$/', $month)) {
 $selectedTeacher = null;
 $mode = 'classes';
 if ($teacherId) {
-    $sqlSel = "SELECT t.id, t.name, ct.schedule_mode
+    $sqlSel = "SELECT t.id, t.name, t.created_at, ct.schedule_mode
                FROM teachers t LEFT JOIN collaborator_types ct ON ct.id = t.type_id
                WHERE t.id = ? AND $scopeSql";
     $paramsSel = array_merge([$teacherId], $scopeParams);
@@ -113,7 +113,15 @@ if ($selectedTeacher) {
 }
 
 if ($selectedTeacher) {
-    $st = $pdo->prepare("SELECT a.*, mr.name AS manual_reason_name FROM attendance a LEFT JOIN manual_reasons mr ON mr.id = a.manual_reason_id WHERE a.teacher_id = ? AND a.date BETWEEN ? AND ? ORDER BY a.date ASC, a.check_in ASC");
+    // Somente registros aprovados contam para totais
+    $st = $pdo->prepare("
+      SELECT a.*, mr.name AS manual_reason_name, ed.username AS edited_by_username
+      FROM attendance a
+      LEFT JOIN manual_reasons mr ON mr.id = a.manual_reason_id
+      LEFT JOIN admins ed ON ed.id = a.editado_por
+      WHERE a.teacher_id = ? AND a.date BETWEEN ? AND ? AND a.approved = 1
+      ORDER BY a.date ASC, a.check_in ASC
+    ");
     $st->execute([$selectedTeacher['id'], $periodStart->format('Y-m-d'), $periodEnd->format('Y-m-d')]);
     while ($row = $st->fetch(PDO::FETCH_ASSOC)) {
         $dateStr = $row['date'];
@@ -176,7 +184,6 @@ if (($selectedTeacher) && (isset($_GET['export']) && $_GET['export'] === 'pdf'))
   }
 }
 
-// Helper para montar URL preservando filtros
 function build_url_with(array $extra): string {
   $q = $_GET;
   foreach ($extra as $k => $v) $q[$k] = $v;
@@ -190,6 +197,7 @@ function build_url_with(array $extra): string {
     <title>Relatórios Mensais | Admin</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="css/admin.css">
 </head>
 <body>
     <nav class="navbar navbar-expand-lg bg-body-tertiary mb-4">
@@ -206,13 +214,13 @@ function build_url_with(array $extra): string {
         <?= $feedback ?>
         <div class="card mb-3">
             <div class="card-body">
-                <form class="row g-3" method="get" autocomplete="off">
-                    <div class="col-md-3">
+                <form class="admin-filters row g-3" method="get" autocomplete="off">
+                    <div class="col-12 col-md-3">
                         <label class="form-label">Mês</label>
                         <input type="month" name="month" class="form-control" value="<?= esc($month) ?>">
                     </div>
                     <?php if (is_network_admin($admin)): ?>
-                      <div class="col-md-3">
+                      <div class="col-12 col-md-3">
                         <label class="form-label">Escola</label>
                         <select name="school" class="form-select">
                           <option value="">Todas</option>
@@ -222,7 +230,7 @@ function build_url_with(array $extra): string {
                         </select>
                       </div>
                     <?php endif; ?>
-                    <div class="col-md-4">
+                    <div class="col-12 col-md-4">
                         <label class="form-label">Colaborador</label>
                         <select name="teacher_id" class="form-select" required>
                             <option value="">Selecione um colaborador</option>
@@ -231,7 +239,7 @@ function build_url_with(array $extra): string {
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="col-md-2 align-self-end d-flex gap-2 flex-wrap">
+                    <div class="col-12 col-md-2 align-self-end d-flex gap-2 flex-wrap">
                         <button class="btn btn-primary w-100">Gerar</button>
                         <?php if ($selectedTeacher): ?>
                           <a class="btn btn-outline-secondary w-100" href="<?= esc(build_url_with(['export'=>'pdf'])) ?>">Exportar PDF</a>
@@ -242,32 +250,27 @@ function build_url_with(array $extra): string {
         </div>
 
         <?php if ($selectedTeacher): ?>
+            <?php $teacherStartDate = isset($selectedTeacher['created_at']) ? date('Y-m-d', strtotime($selectedTeacher['created_at'])) : '1900-01-01'; ?>
             <div class="card shadow-sm">
                 <div class="card-body">
                     <h4 class="mb-3">Relatório Mensal - <?= esc($selectedTeacher['name']) ?> - <?= esc((new DateTime($month . '-01'))->format('m/Y')) ?></h4>
-                    <div class="row g-3 mb-3">
-                        <div class="col-md-4">
-                            <div class="border rounded p-3 bg-light">
-                                <div class="text-muted">Horas esperadas no mês</div>
-                                <div class="fs-4"><?= minutes_to_hhmm($totalExpectedMin) ?></div>
-                            </div>
+                    <div class="admin-kpi-row">
+                        <div class="admin-kpi-card">
+                            <div class="admin-kpi-label">Horas esperadas no mês</div>
+                            <div class="admin-kpi-value"><?= minutes_to_hhmm($totalExpectedMin) ?></div>
                         </div>
-                        <div class="col-md-4">
-                            <div class="border rounded p-3 bg-light">
-                                <div class="text-muted">Horas trabalhadas no mês</div>
-                                <div class="fs-4"><?= minutes_to_hhmm($totalWorkedMin) ?></div>
-                            </div>
+                        <div class="admin-kpi-card">
+                            <div class="admin-kpi-label">Horas trabalhadas no mês (apenas aprovadas)</div>
+                            <div class="admin-kpi-value"><?= minutes_to_hhmm($totalWorkedMin) ?></div>
                         </div>
-                        <div class="col-md-4">
-                            <div class="border rounded p-3 <?= $saldo < 0 ? 'bg-danger-subtle' : 'bg-success-subtle' ?>">
-                                <div class="text-muted">Saldo</div>
-                                <div class="fs-4"><?= minutes_to_hhmm($saldo) ?></div>
-                            </div>
+                        <div class="admin-kpi-card <?= $saldo < 0 ? 'bg-danger-subtle' : 'bg-success-subtle' ?>">
+                            <div class="admin-kpi-label">Saldo</div>
+                            <div class="admin-kpi-value"><?= minutes_to_hhmm($saldo) ?></div>
                         </div>
                     </div>
-                    <div class="table-responsive">
-                        <table class="table table-striped table-sm align-middle">
-                            <thead>
+                    <div class="admin-table-wrap table-responsive">
+                        <table class="table table-striped table-sm align-middle table-sticky">
+                            <thead class="table-light">
                                 <tr>
                                     <th style="width:110px;">Data</th>
                                     <th style="width:110px;">Esperado</th>
@@ -289,10 +292,20 @@ function build_url_with(array $extra): string {
                                                         <?php
                                                         $entrada = !empty($it['check_in']) ? (new DateTime($it['check_in']))->format('H:i:s') : '-';
                                                         $saida = !empty($it['check_out']) ? (new DateTime($it['check_out']))->format('H:i:s') : '-';
+                                                        $editTxt = '';
+                                                        if (!empty($it['data_edicao'])) {
+                                                          $editTxt = ' | Editado por ' . esc($it['edited_by_username'] ?? ('#' . (int)($it['editado_por'] ?? 0))) .
+                                                                     ' em ' . esc(date('d/m/Y H:i', strtotime($it['data_edicao']))) .
+                                                                     ' - Motivo: ' . esc($it['motivo_edicao'] ?? '-');
+                                                        }
                                                         ?>
                                                         <span class="badge bg-primary-subtle text-dark">Entrada: <?= esc($entrada) ?></span>
                                                         <span class="badge bg-secondary-subtle text-dark">Saída: <?= esc($saida) ?></span>
-                                                        <span class="text-muted ms-2">Método: <?= esc($it['method'] ?? '-') ?></span>
+                                                        <?php $methodLabels = ['cpf' => 'CPF', 'pin' => 'CPF', 'foto' => 'Foto', 'face' => 'Reconhecimento Facial', 'manual' => 'Manual']; ?>
+                                                        <span class="text-muted ms-2">Método: <?= esc($methodLabels[strtolower((string)($it['method'] ?? ''))] ?? ($it['method'] ?? '-')) ?></span>
+                                                        <?php if ($editTxt): ?>
+                                                          <div class="small text-muted"><?= $editTxt ?></div>
+                                                        <?php endif; ?>
                                                         <?php if (!empty($it['photo'])): ?>
                                                             <br>
                                                             <img src="/photos/<?= esc($it['photo']) ?>" alt="Foto" style="max-width:90px;max-height:90px;border-radius:5px;border:1px solid #ccc;">
@@ -300,7 +313,18 @@ function build_url_with(array $extra): string {
                                                     </div>
                                                 <?php endforeach; ?>
                                             <?php else: ?>
-                                                <span class="text-muted">Sem pontos</span>
+                                                <?php 
+                                                // Só marca FALTA se: tinha jornada, data já passou E após data de criação
+                                                $isFalta = ($info['expectedMin'] > 0) && ($date <= date('Y-m-d')) && ($date >= $teacherStartDate);
+                                                ?>
+                                                <?php if ($isFalta): ?>
+                                                    <span class="badge bg-danger text-white fs-6">
+                                                        <i class="bi bi-exclamation-triangle-fill"></i> FALTA
+                                                    </span>
+                                                    <div class="small text-danger mt-1">Jornada prevista não registrada</div>
+                                                <?php else: ?>
+                                                    <span class="text-muted">-</span>
+                                                <?php endif; ?>
                                             <?php endif; ?>
                                         </td>
                                         <td>
@@ -329,10 +353,10 @@ function build_url_with(array $extra): string {
                             </tfoot>
                         </table>
                     </div>
-                    <div class="no-print mt-3 d-flex gap-2">
-                        <button class="btn btn-outline-secondary" onclick="window.print()">Salvar como PDF (navegador)</button>
-                        <a class="btn btn-outline-secondary" href="<?= esc(build_url_with(['export'=>'pdf'])) ?>">Exportar PDF (servidor)</a>
-                        <a class="btn btn-outline-secondary" href="reports_financial.php?teacher_id=<?= (int)$selectedTeacher['id'] ?>&month=<?= esc($month) ?>">Financeiro</a>
+                    <div class="admin-report-actions no-print">
+                        <button class="btn btn-outline-secondary" onclick="window.print()" title="Imprimir ou salvar como PDF pelo navegador"><i class="bi bi-printer me-1"></i>Imprimir</button>
+                        <a class="btn btn-outline-secondary" href="<?= esc(build_url_with(['export'=>'pdf'])) ?>" title="Exportar PDF gerado no servidor"><i class="bi bi-filetype-pdf me-1"></i>Exportar PDF</a>
+                        <a class="btn btn-outline-secondary" href="reports_financial.php?teacher_id=<?= (int)$selectedTeacher['id'] ?>&month=<?= esc($month) ?>"><i class="bi bi-currency-dollar me-1"></i>Financeiro</a>
                     </div>
                 </div>
             </div>
@@ -341,4 +365,5 @@ function build_url_with(array $extra): string {
         <?php endif; ?>
     </div>
 </body>
+
 </html>
